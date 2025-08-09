@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <h2>Daily Tasks by Team</h2>
+        <form method="POST" action="/add" class="mb-4">
+            <input type="hidden" name="type" value="task">
+            <div class="mb-3">
+                <select name="team" class="form-select" required>
+                    <option value="">Select Team</option>
+                    <option>Accounts Payable</option>
+                    <option>Treasury</option>
+                    <option>FP & A</option>
+                    <option>Financial Reporting</option>
+                    <option>Indirect Tax</option>
+                    <option>Direct Tax</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <textarea name="description" class="form-control"
+                    placeholder="Task description" required></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Add Task</button>
+        </form>
+
+        {% for team, tasks in grouped_tasks.items() %}
+        <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">{{ team }} Tasks</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    {% for task in tasks %}
+                    <div class="list-group-item draggable-task" draggable="true" data-task-id="{{ task.id }}" data-quadrant="{{ task.quadrant|default('not-urgent-not-important') }}">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <p class="mb-1">{{ task.description }}</p>
+                                <small class="text-muted">{{ task.date|datetime_ist }}</small>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <form method="POST" action="/update_status/{{ task.id }}">
+                                    <button type="submit" class="btn btn-sm {{ 'btn-success' if task.status == 'Completed' else 'btn-outline-secondary' }}">
+                                        {{ '✓' if task.status == 'Completed' else '◯' }}
+                                    </button>
+                                </form>
+                                <button class="btn btn-sm btn-warning edit-quadrant" data-task-id="{{ task.id }}">✎</button>
+                                <a href="/delete/{{ task.id }}?type=task" class="btn btn-sm btn-danger">×</a>
+                            </div>
+                        </div>
+
+                        <!-- Task Updates -->
+                        <div class="mt-2 ps-3 border-start border-3">
+                            <form method="POST" action="/add_update/{{ task.id }}" class="mb-2">
+                                <div class="input-group">
+                                    <input type="text" name="remark" class="form-control form-control-sm"
+                                        placeholder="Add update remark" required>
+                                    <button type="submit" class="btn btn-sm btn-outline-primary">+ Update</button>
+                                </div>
+                            </form>
+                            {% for update in task.updates|sort(attribute='date', reverse=True) %}
+                            <div class="small text-muted mb-1">
+                                <span class="fw-bold">{{ update.date|datetime_ist }}</span>
+                                {% if update.status_change %}
+                                <span class="badge bg-info">{{ update.status_change }}</span>
+                                {% endif %}
+                                <div>{{ update.remark }}</div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Eisenhower Matrix -->
+    <div class="col-md-6">
+        <h2 class="mb-4">Eisenhower Matrix</h2>
+        <div class="matrix-container">
+            <div class="row g-2">
+                <div class="col-6">
+                    <div class="quadrant urgent-important">
+                        <div class="quadrant-header">Urgent & Important</div>
+                        <div class="quadrant-content">
+                            {% for task in grouped_tasks['All'] if task.quadrant == 'urgent-important' %}
+                            <div class="draggable-task" draggable="true"
+                                 data-task-id="{{ task.id }}"
+                                 data-quadrant="{{ task.quadrant }}">
+                                {{ task.description }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="quadrant urgent-not-important">
+                        <div class="quadrant-header">Urgent & Not Important</div>
+                        <div class="quadrant-content">
+                            {% for task in grouped_tasks['All'] if task.quadrant == 'urgent-not-important' %}
+                            <div class="draggable-task" draggable="true"
+                                 data-task-id="{{ task.id }}"
+                                 data-quadrant="{{ task.quadrant }}">
+                                {{ task.description }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="quadrant not-urgent-important">
+                        <div class="quadrant-header">Not Urgent & Important</div>
+                        <div class="quadrant-content">
+                            {% for task in grouped_tasks['All'] if task.quadrant == 'not-urgent-important' %}
+                            <div class="draggable-task" draggable="true"
+                                 data-task-id="{{ task.id }}"
+                                 data-quadrant="{{ task.quadrant }}">
+                                {{ task.description }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="quadrant not-urgent-not-important">
+                        <div class="quadrant-header">Not Urgent & Not Important</div>
+                        <div class="quadrant-content">
+                            {% for task in grouped_tasks['All'] if task.quadrant == 'not-urgent-not-important' %}
+                            <div class="draggable-task" draggable="true"
+                                 data-task-id="{{ task.id }}"
+                                 data-quadrant="{{ task.quadrant }}">
+                                {{ task.description }}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<div class="modal fade" id="quadrantModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Select Quadrant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action=""> {# Action will be set by JavaScript #}
+        <div class="modal-body">
+          <input type="hidden" name="task_id" id="modalTaskId">
+          <select name="quadrant" class="form-select">
+            <option value="urgent-important">Urgent & Important</option>
+            <option value="urgent-not-important">Urgent & Not Important</option>
+            <option value="not-urgent-important">Not Urgent & Important</option>
+            <option value="not-urgent-not-important">Not Urgent & Not Important</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.edit-quadrant').forEach(button => {
+    button.addEventListener('click', (e) => {
+        e.preventDefault(); // Prevent default button action
+        const taskId = e.target.dataset.taskId;
+        const modal = document.getElementById('quadrantModal');
+        const form = modal.querySelector('form');
+        form.action = `/update_quadrant/${taskId}`; // Dynamically set form action
+        document.getElementById('modalTaskId').value = taskId;
+        new bootstrap.Modal(modal).show();
+    });
+});
+
+// Handle modal form submission with AJAX
+modal.querySelector('form').addEventListener('submit', function(e) {
+    console.log('Form submit handler triggered');
+    e.preventDefault(); // Prevent default form submission
+
+    const form = e.target;
+    const taskId = form.querySelector('#modalTaskId').value;
+    const newQuadrant = form.querySelector('select[name="quadrant"]').value;
+
+    fetch(`/update_quadrant/${taskId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ quadrant: newQuadrant })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.quadrant) {
+            // Update UI similar to drag-and-drop
+            const taskElement = document.querySelector(`[data-task-id="${taskId}"]`);
+            taskElement.setAttribute('data-quadrant', data.quadrant);
+            const quadrantContainer = document.querySelector(`.${data.quadrant} .quadrant-content`);
+            quadrantContainer.appendChild(taskElement);
+
+            // Close the modal
+            const modal = document.getElementById('quadrantModal');
+            const modalInstance = bootstrap.Modal.getInstance(modal);
+            if (modalInstance) {
+                modalInstance.hide();
+            }
+        } else {
+            console.error('Modal update failed:', data);
+        }
+    })
+    .catch(error => {
+        console.error('Modal network error:', error);
+    });
+});
+</script>
+{% endblock %}
